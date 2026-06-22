@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <title>Shrek Swamp Escape 2</title>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    canvas:focus { outline: none; }
+    html, body {
+      padding: 0; margin: 0; overflow: hidden; height: 100%;
+      -webkit-touch-callout: none; user-select: none;
+    }
+  </style>
+</head>
+<body class="dark">
+<div id="unity-container" class="unity-desktop">
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+</div>
+<div id="loading-cover" style="display:none;">
+  <div id="unity-loading-bar">
+    <div id="unity-logo"><img src="logo.png" alt="Shrek"/></div>
+    <div id="unity-progress-bar-empty" style="display:none;">
+      <div id="unity-progress-bar-full"></div>
+    </div>
+    <div class="spinner"></div>
+  </div>
+</div>
+<script>
+/* Minimal offline SDK — no ads, no tracking, no banners */
+window.YaGames = { init: function() {
+  return Promise.resolve({
+    environment: { app:{id:'0'}, i18n:{lang:'en',tld:'com'}, browser:{lang:'en'}, payload:null },
+    deviceInfo: {
+      type:'desktop',
+      isMobile:  function(){ return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent); },
+      isDesktop: function(){ return !/iPhone|iPad|iPod|Android/i.test(navigator.userAgent); },
+      isTablet:  function(){ return false; },
+      isTV:      function(){ return false; }
+    },
+    screen: { fullscreen:{ status:'off', request:function(){ return Promise.resolve(); }, exit:function(){ return Promise.resolve(); } }},
+    adv: {
+      showFullscreenAdv: function(o){ if(o&&o.callbacks){ o.callbacks.onOpen&&o.callbacks.onOpen(); o.callbacks.onClose&&o.callbacks.onClose(false); } },
+      showRewardedVideo: function(o){ if(o&&o.callbacks){ o.callbacks.onOpen&&o.callbacks.onOpen(); o.callbacks.onRewarded&&o.callbacks.onRewarded(); o.callbacks.onClose&&o.callbacks.onClose(); } },
+      showBannerAdv:function(){}, hideBannerAdv:function(){},
+      getBannerAdvStatus:function(){ return Promise.resolve({stickyAdvIsShowing:false}); }
+    },
+    auth:{ openAuthDialog:function(){ return Promise.resolve(); } },
+    feedback:{ canReview:function(){ return Promise.resolve({value:false,reason:''}); }, requestReview:function(){ return Promise.resolve({feedbackSent:false}); } },
+    shortcut:{ canShowPrompt:function(){ return Promise.resolve({canShow:false}); }, showPrompt:function(){ return Promise.resolve({outcome:'rejected'}); } },
+    getLeaderboards:function(){ return Promise.resolve({ setLeaderboardScore:function(){ return Promise.resolve(); }, getLeaderboardDescription:function(){ return Promise.reject('no lb'); }, getLeaderboardEntries:function(){ return Promise.reject('no lb'); } }); },
+    getPayments:function(){ return Promise.resolve({ getCatalog:function(){ return Promise.resolve([]); }, getPurchases:function(){ return Promise.resolve([]); }, purchase:function(){ return Promise.reject('unavailable'); }, consumePurchase:function(){ return Promise.resolve(); } }); },
+    getPlayer:function(){ return Promise.resolve({ isAuthorized:function(){return false;}, getMode:function(){return 'lite';}, getName:function(){return '';}, getUniqueID:function(){return '0';}, getPhoto:function(){return '';}, getPayingStatus:function(){return 'unknown';}, setData:function(){return Promise.resolve();}, getData:function(){ return Promise.resolve({}); } }); },
+    serverTime:function(){ return Date.now(); },
+    on:function(){},
+    features:{ LoadingAPI:{ready:function(){}}, GameplayAPI:{start:function(){},stop:function(){}} }
+  });
+}};
+</script>
+<script>
+(function(){
+  var buildUrl = "Build";
+  var config = {
+    dataUrl:            buildUrl + "/Shrek2.data.br",
+    frameworkUrl:       buildUrl + "/Shrek2.framework.js",
+    codeUrl:            buildUrl + "/Shrek2.wasm.br",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName:        "DefaultCompany",
+    productName:        "Shrek Swamp Escape 2",
+    productVersion:     "0.1.0"
+  };
+
+  var canvas = document.querySelector("#unity-canvas");
+  var loadingCover = document.querySelector("#loading-cover");
+  var progressBarEmpty = document.querySelector("#unity-progress-bar-empty");
+  var progressBarFull = document.querySelector("#unity-progress-bar-full");
+  var spinner = document.querySelector('.spinner');
+
+  var myGameInstance = null;
+  var ysdk = null;
+  var initGame = false;
+
+  loadingCover.style.background = "url('background.jpg') center / cover";
+  loadingCover.style.display = "";
+
+  function FocusGame(){ window.focus(); canvas.focus(); }
+  window.addEventListener('pointerdown', FocusGame);
+  window.addEventListener('touchstart', FocusGame);
+
+  /* ── Ad-free bridge (Unity calls these via jslib) ── */
+  function InitGame(){
+    initGame = true;
+  }
+
+  function FullAdShow(){
+    if (initGame && myGameInstance) {
+      myGameInstance.SendMessage('YandexGame', 'CloseFullAd', 'false');
+    }
+  }
+
+  function RewardedShow(id){
+    if (myGameInstance) {
+      myGameInstance.SendMessage('YandexGame', 'RewardVideo', id || '0');
+      myGameInstance.SendMessage('YandexGame', 'CloseVideo');
+      FocusGame();
+    }
+  }
+
+  function StickyAdActivity(show){}
+  function StickyAdActivityInternal(show){}
+
+  window.InitGame = InitGame;
+  window.FullAdShow = FullAdShow;
+  window.RewardedShow = RewardedShow;
+  window.StickyAdActivity = StickyAdActivity;
+  window.StickyAdActivityInternal = StickyAdActivityInternal;
+
+  function NotAuthorized(){
+    return JSON.stringify({playerAuth:'rejected',playerName:'unauthorized',
+      playerId:'unauthorized',playerPhoto:'unknown',payingStatus:'unknown'});
+  }
+
+  async function InitYSDK(){
+    try {
+      ysdk = await YaGames.init();
+      /* No FullAdShow() — ads removed */
+      if (myGameInstance) myGameInstance.SendMessage('YandexGame', 'SetInitializationSDK', NotAuthorized());
+    } catch(e) { console.warn('SDK init skipped:', e); }
+  }
+
+  InitYSDK();
+
+  var script = document.createElement("script");
+  script.src = buildUrl + "/Shrek2.loader.js";
+  script.onload = function() {
+    createUnityInstance(canvas, config, function(progress) {
+      spinner.style.display = "none";
+      progressBarEmpty.style.display = "";
+      progressBarFull.style.width = (100 * progress) + '%';
+    }).then(function(inst) {
+      myGameInstance = inst;
+      loadingCover.style.display = "none";
+      InitGame();
+    }).catch(function(msg) { console.error(msg); });
+  };
+  document.body.appendChild(script);
+})();
+</script>
+</body>
+</html>
